@@ -211,7 +211,13 @@ final class LinuxPlatform implements HostPlatform {
   @override
   Map<int, int> parents() {
     final parents = <int, int>{};
-    for (final entry in Directory(proc).listSync(followLinks: false)) {
+    final List<FileSystemEntity> entries;
+    try {
+      entries = Directory(proc).listSync(followLinks: false);
+    } on FileSystemException {
+      return parents;
+    }
+    for (final entry in entries) {
       final pid = int.tryParse(p.basename(entry.path));
       if (pid == null) continue;
       try {
