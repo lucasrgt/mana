@@ -55,6 +55,7 @@ defmodule ManaLint.Check.ExternalPostWithoutIdempotencyKey do
         do: Code.issue(__MODULE__, issue_meta, node, message(call))
   end
 
+  defp post?(%{fun: :.}), do: false
   defp post?(%{fun: fun}) when fun in [:post, :post!], do: true
   defp post?(%{module: "Req", fun: fun, args: args}) when fun in @requests, do: method_post?(args)
   defp post?(%{args: args}), do: :post in args

@@ -31,6 +31,7 @@ defmodule ManaLint.Check.ExternalPostWithoutIdempotencyKeyTest do
     defmodule App.Payments.Stripe.Live do
       def refund(charge), do: request(:post, "/v1/refunds", [payment_intent: charge.pi], "refund-" <> charge.id)
       def capture(id), do: Req.post!(client(), url: "/x", headers: [{"Idempotency-Key", "capture-" <> id}])
+      def resend(id), do: Req.post("https://api.resend.com/emails", headers: [{"idempotency-key", id}])
 
       defp request(method, path, fields, key),
         do: Req.request(client(), method: method, url: path, form: fields, headers: [{"idempotency-key", key}])
