@@ -15,5 +15,5 @@ defmodule ManaRuntime.MixProject do
       ]
     ]
 
-  def application, do: [extra_applications: [:ssl]]
+  def application, do: [extra_applications: [:ssl, :inets, :crypto, :logger]]
 end

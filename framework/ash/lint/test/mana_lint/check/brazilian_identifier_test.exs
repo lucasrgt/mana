@@ -35,6 +35,8 @@ defmodule ManaLint.Check.BrazilianIdentifierTest do
       def code(value), do: value =~ ~r/^\d{4}$/
       def plate?(value), do: value =~ ~r/^[A-Z]{3}[0-9]{4}$/
       def country(value), do: value =~ ~r/^[A-Z]{2}$/
+      def parse_traceparent(value), do: value
+      def format_template(value), do: value
     end
     """
     |> to_source_file()

@@ -37,8 +37,18 @@ command = ["flutter", "pub", "get"]
 
 [agents.claude]
 command = ["claude"]
-skills = ["mana/framework/agents/skills/mana"]
+skills = [
+  "mana/framework/agents/skills/mana",
+  "mana/framework/agents/skills/mana-gate",
+  "mana/framework/agents/skills/mana-workflows",
+  "mana/framework/agents/skills/mana-mail-telemetry"
+]
 
 [agents.codex]
 command = ["codex"]
-skills = ["mana/framework/agents/skills/mana"]
+skills = [
+  "mana/framework/agents/skills/mana",
+  "mana/framework/agents/skills/mana-gate",
+  "mana/framework/agents/skills/mana-workflows",
+  "mana/framework/agents/skills/mana-mail-telemetry"
+]

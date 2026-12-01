@@ -3,7 +3,7 @@ defmodule ManaLint.Check.ExternalPostWithoutIdempotencyKey do
     base_priority: :high,
     category: :warning,
     param_defaults: [
-      clients: [~r/(^|\.)Stripe(\.|$)/],
+      clients: [~r/(^|\.)(Stripe|Resend|GooglePlay|MercadoPago|Asaas|Pagarme)(\.|$)/],
       key: ~r/idempotency[-_]key/i
     ],
     explanations: [

@@ -4,7 +4,7 @@ defmodule ManaLint.Check.BrazilianIdentifier do
     category: :design,
     param_defaults: [
       names:
-        ~r/^(valid|validate|is_valid|format|mask|normalize|parse|clean)_?\w*(cpf|cnpj|cep|plate)|^(cpf|cnpj|cep|plate)_?(valid|format|mask|digits)/,
+        ~r/^(valid|validate|is_valid|format|mask|normalize|parse|clean)_(?:\w+_)?(cpf|cnpj|cep|plate)(?:_|\?|$)|^(cpf|cnpj|cep|plate)_(valid|format|mask|digits)/,
       # The digit groups of a CPF, a CNPJ and a CEP in a regex's source,
       # whatever separates them (`\\.?`, `-?`, `)(`).
       patterns: [

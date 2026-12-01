@@ -48,6 +48,7 @@ The same CLI gathers the tools the other framework pieces use:
 | `mana web version <build/web>` | gives a Flutter web build's entrypoints content-specific names |
 | `mana capabilities [topic]` | the framework catalog (`framework/catalog.toml`): what exists, how to use it, what it replaces; `skill` generates the agents' skill |
 | `mana features list\|show\|which\|check\|changed` | the `feature:<name>` address from `features.toml`: each feature's files and Moments |
+| `mana gate [--manifest <json>] [--check-migrations]` | hybrid verification gate: runs `mix mana.gate` (route auth, Ash policies, PII secrets, SQL `PREPARE`), cross-checks Flutter/Web HTTP calls against `contract_manifest.json`, and checks `features.toml` |
 | `mana sense --changed\|list\|run` | the sensors in `sensors.toml`: picks those covering the change and runs them cheapest first; the result is an AVP verdict |
 
 `mana doctor` runs each agent's `command` with `--version`. When `command` is just

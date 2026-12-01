@@ -40,6 +40,8 @@ mana intent list | show <id> | approve <id> --by <name> | check <id>
   An ask as situations and criteria (intents/<id>.toml), frozen on approval, checked as an AVP verdict.
 mana graph [verbs-without-moment | dead-verbs | proves <type.verb> | knob <name> | verb <type.verb>] [--json]
   The program graph (mix mana.graph) with the verbs each Dart screen refers to.
+mana gate [--manifest <json>] [--skip-elixir] [--skip-features] [--check-migrations] [--no-sql-explain] [--json]
+  Hybrid verification gate: mix mana.gate (route auth, Ash policies, PII secrets, SQL PREPARE) + frontend route cross-check + features check.
 mana upgrade verb-steps | timed-rules [paths...] [--dry-run]
   Codemods (mix mana.upgrade) over the backend's lib: tap steps on a VerbGate's
   key become verb: steps; timed holds: functions become within:/since:.
@@ -376,6 +378,8 @@ Future<void> main(List<String> arguments) async {
       return _intent(arguments.skip(1).toList());
     case 'graph':
       return _graph(arguments.skip(1).toList());
+    case 'gate':
+      return _gate(arguments.skip(1).toList());
     case 'upgrade':
       return _upgrade(arguments.skip(1).toList());
   }
@@ -597,6 +601,46 @@ Future<void> _graph(List<String> arguments) async {
     await graph(findProject(), arguments);
   } on ManaFailure catch (error) {
     stderr.writeln(error.message);
+    exitCode = 1;
+  }
+}
+
+Future<void> _gate(List<String> arguments) async {
+  try {
+    final parser = ArgParser()
+      ..addOption('project')
+      ..addOption('manifest')
+      ..addFlag('skip-elixir', negatable: false)
+      ..addFlag('skip-features', negatable: false)
+      ..addFlag('check-migrations', negatable: false)
+      ..addFlag('sql-explain', defaultsTo: true)
+      ..addFlag('json', negatable: false);
+    final values = parser.parse(arguments);
+    final project = values.option('project');
+    final root = project != null
+        ? Directory(project).resolveSymbolicLinksSync()
+        : findProject();
+    final report = await runGate(
+      root,
+      manifestPath: values.option('manifest'),
+      skipElixir: values.flag('skip-elixir'),
+      skipFeatures: values.flag('skip-features'),
+      checkMigrations: values.flag('check-migrations'),
+      sqlExplain: values.flag('sql-explain'),
+    );
+    _print(
+      report,
+      json: values.flag('json'),
+      text: () => formatGateReport(report),
+    );
+    if (report['status'] != 'passed') {
+      exitCode = 1;
+    }
+  } on FormatException catch (error) {
+    stderr.writeln('mana: ${error.message}');
+    exitCode = 2;
+  } on ManaFailure catch (error) {
+    stderr.writeln('mana: ${error.message}');
     exitCode = 1;
   }
 }

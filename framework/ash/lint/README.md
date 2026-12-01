@@ -34,11 +34,14 @@ prints why a finding is not idiomatic and what to write instead.
 | `PersistentTermHotWrite` | `:persistent_term.put` whose value or branch depends on a time |
 | `TableScanCron` | an Oban worker that filters a timestamp against now and iterates |
 | `BroadRescue` | `rescue _ ->` / `catch _, _ ->` that neither re-raises nor reports |
-| `ExternalPostWithoutIdempotencyKey` | a POST from a configured client module without an idempotency key |
+| `ExternalPostWithoutIdempotencyKey` | a POST from a configured client module (`Stripe`, `Resend`, `GooglePlay`, `MercadoPago`, `Asaas`, `Pagarme` by default) without an idempotency key |
 | `RecordBroadcast` | a PubSub/Endpoint broadcast in a resource, change, notifier or manual action, or next to an Ash write: use `Mana.Entity`. Not the module that defines `broadcast/3` (the entity's broadcaster) |
 | `RecordDateJob` | a job whose `scheduled_at:`/`schedule_in:` comes from a record's date field: use a `Mana.Entity` deadline (an event for another system: `Mana.Webhook.deliver(..., at:)`). Not a fixed delay, not Mana's own workers |
 | `ImperativeNotice` | `*.Notifications.notify(!)` called by hand: declare the notice (`Mana.Notifications`). Not in the module with `@behaviour Mana.Notifications.Sender` |
 | `BrazilianIdentifier` | a function named for validating/formatting a CPF, CNPJ, CEP or plate, or a regex for their digit groups: use the `Mana.BR` types. Not in `Mana.BR` |
+| `RawSqlInterpolation` | raw SQL in `Repo.query*`, `Ecto.Adapters.SQL.query*`, `stream` or `fragment` built with `#{...}` interpolation or `<>` concatenation |
+| `SensitiveDataExposure` | sensitive variables or fields (`password`, `secret`, `token`, `api_key`, `private_key`, `provider_token`, `authorization`, `credit_card`, `cvv`) passed to `Logger.*` or PubSub/Endpoint broadcasts |
+| `UnclassifiedRouterRoute` | a Phoenix router route outside an authenticated pipeline without explicit `private: %{mana_auth: ...}` classification |
 
 ## Params
 

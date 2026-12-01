@@ -32,7 +32,10 @@ defmodule ManaLint do
     ManaLint.Check.RecordBroadcast,
     ManaLint.Check.RecordDateJob,
     ManaLint.Check.ImperativeNotice,
-    ManaLint.Check.BrazilianIdentifier
+    ManaLint.Check.BrazilianIdentifier,
+    ManaLint.Check.RawSqlInterpolation,
+    ManaLint.Check.SensitiveDataExposure,
+    ManaLint.Check.UnclassifiedRouterRoute
   ]
 
   @doc "The checks the plugin enables."

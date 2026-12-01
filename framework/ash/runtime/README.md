@@ -126,3 +126,14 @@ The alert rules, Alertmanager and blackbox configuration serve any consumer whos
 scrape is called `job="mana"` (and `mana-health`/`mana-alertmanager`):
 [observability/](observability/), with `promtool` scenarios in `alerts.test.yml`. The
 consumer only supplies its scrape targets and the edge.
+
+## OpenTelemetry OTLP tracing (`Mana.Telemetry`)
+
+`Mana.Telemetry.load!/2` reads `OTEL_EXPORTER_OTLP_ENDPOINT` (optional — disabled
+with zero network traffic when absent), `OTEL_SERVICE_NAME`,
+`OTEL_EXPORTER_OTLP_HEADERS` and `OTEL_TRACES_SAMPLER_ARG`. Add
+`{Mana.Telemetry, config}` to the supervision tree, mount
+`plug Mana.Telemetry.Plug` in the endpoint, and call
+`Mana.Telemetry.attach(repo_event: [:my_app, :repo, :query])` to emit OTLP/HTTP
+JSON spans for HTTP, Ecto, Oban, outbound `Req` and `Mana.Workflow` with W3C
+`traceparent` propagation and `Logger` `trace_id`/`span_id` correlation.

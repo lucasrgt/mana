@@ -28,6 +28,17 @@ natively. `framework/catalog.toml` says what each one replaces and how to use it
 - `Mana.Verbs` — a read loading `verbs` answers every record's `when` in its
   own query; a policy or action that errors while the offer is checked goes to
   the `:error_reporter` instead of silently hiding the verb.
+- `Mana.Gate` (`mix mana.gate`) — BEAM-backed verification gate checking explicit
+  route access classification, Ash policies, PII/secret attribute barriers, raw
+  SQL interpolation and PostgreSQL `PREPARE` schema validation, Ash migration
+  drift, and emitting `contract_manifest.json` for `mana gate`.
+- `Mana.Workflow` — durable multi-day workflows over PostgreSQL and Oban using
+  deterministic replay (`step/3`, `sleep/2`, `wait_event/3`, `signal/4`,
+  `cancel/2`, `Mana.Workflow.Migration`).
+- `Mana.Mail` — structured email block builder that compiles once to escaped
+  inline-CSS HTML and automatic plain-text (`render/1`, `to_swoosh/2`), paired
+  with `Mana.Mail.PreviewPlug` and `Mana.Mail.PreviewStore` for dev `/dev/mail`
+  preview.
 
 Processes the app starts in its supervision tree (each owns a table; without
 it the piece refuses to run instead of starting one of its own):

@@ -166,6 +166,30 @@ The newest change a person made to a record is taken back through its verb's dec
 - **Instead of:** hand-written undo endpoints; undo that ignores who made the change
 - **Docs:** `framework/ash/core/lib/mana/undo.ex`
 
+### Durable workflows (Mana.Workflow) (`workflow`)
+
+Multi-day durable workflows over PostgreSQL and Oban using deterministic replay: write a flow as one Elixir function with step/3, sleep/2 and wait_event/3. Completed steps persist in mana_workflow_steps and never re-run on crash, retry or deploy; sleep and wait_event release the worker with zero memory overhead and resume via Oban.
+
+- **Use:** Add a migration calling `Mana.Workflow.Migration.up()`, configure `config :mana_core, workflow_repo: MyApp.Repo` and an Oban `:workflows` queue, then `use Mana.Workflow, queue: :workflows`. Inside `run(ctx, input)` use `step(ctx, :name, fn -> ... end)`, `sleep(ctx, days: 3)` and `wait_event(ctx, "event", timeout: [days: 7])`. Start idempotently with `MyWorkflow.start(input, idempotency_key: ...)`, deliver external events with `Mana.Workflow.signal/4`, cancel with `Mana.Workflow.cancel/2`, and test deterministically with `Mana.Workflow.execute(run.id, clock: ...)`.
+- **Instead of:** splitting multi-day flows across multiple Oban workers and stage columns on User; cron jobs polling timestamps to send reminders; non-idempotent multi-step background jobs
+- **Docs:** `framework/ash/core/lib/mana/workflow.ex`
+
+### Automatic OpenTelemetry OTLP tracing (Mana.Telemetry) (`telemetry`)
+
+Zero-dependency OpenTelemetry OTLP/HTTP JSON tracing with W3C traceparent propagation across HTTP (Mana.Telemetry.Plug), Ecto queries, Oban jobs, outbound Req calls and Mana.Workflow steps, plus automatic Logger trace_id/span_id correlation. Disabled with zero network overhead until OTEL_EXPORTER_OTLP_ENDPOINT is configured.
+
+- **Use:** In config/runtime.exs load `Mana.Telemetry.load!(&System.get_env/1, service_name: "my-api")`, add `{Mana.Telemetry, config}` to the supervision tree, call `Mana.Telemetry.attach(repo_event: [:my_app, :repo, :query])` on boot, add `plug Mana.Telemetry.Plug` to the endpoint, and attach `Mana.Telemetry.req_step/1` on outbound Req clients. Use `Mana.Telemetry.span("name", attrs, fn -> ... end)` for custom business spans.
+- **Instead of:** hand-wired correlation IDs; blind latency debugging across HTTP, SQL, Req and Oban
+- **Docs:** `framework/ash/runtime/lib/mana/telemetry.ex`
+
+### Structured mail with automatic plain-text and /dev/mail preview (Mana.Mail) (`mail`)
+
+Composable structured email builder (heading, paragraph, callout, key_value, list, code, button, divider, muted) that compiles once into escaped responsive HTML and clean automatic plain-text, plus a dev-only /dev/mail browser preview plug (Mana.Mail.PreviewPlug) showing declared templates and locally sent emails.
+
+- **Use:** Build with `Mana.Mail.new(subject, theme: ...) |> Mana.Mail.heading(...) |> Mana.Mail.paragraph(...) |> Mana.Mail.button(...)`, compile via `Mana.Mail.render/1` or `Mana.Mail.to_swoosh/2`. Mount `forward "/dev/mail", Mana.Mail.PreviewPlug, previews: MyApp.Mail.Previews` inside a dev-only compile_env guard to inspect Desktop/Mobile HTML and automatic plain-text in the browser.
+- **Instead of:** maintaining duplicated HTML and plain-text email templates by hand; sending real emails in development just to check layout
+- **Docs:** `framework/ash/core/lib/mana/mail.ex`
+
 ## Primitives
 
 ### Validation on both sides (`validation`)
@@ -453,9 +477,18 @@ Every Elixir backend formats with mix format (the DSLs' calls without parenthese
 
 ### Mana lint (Credo checks) (`lint`)
 
-Credo checks for what Ash and Mana expect and Credo does not know: effects inside transaction hooks, Ash.Seed outside fixtures, Repo/SQL on resource tables, raw SQL in calculations, Ash calls per record in a loop, authorization by hand, validations written as changes, get-or-create races, aggregates and filters done in Elixir, unsupervised processes and sleeps, :persistent_term refreshed on a timer, cron sweeps instead of deadlines, rescues that swallow, POSTs without an idempotency key, and Mana primitives reimplemented: a record's change broadcast by hand, a job scheduled for a record's date, a notice sent by hand, Brazilian identifiers validated by hand.
+Credo checks for what Ash and Mana expect and Credo does not know: effects inside transaction hooks, Ash.Seed outside fixtures, Repo/SQL on resource tables, raw SQL in calculations, raw SQL string interpolation, Ash calls per record in a loop, authorization by hand, unclassified Phoenix routes, validations written as changes, get-or-create races, aggregates and filters done in Elixir, unsupervised processes and sleeps, :persistent_term refreshed on a timer, cron sweeps instead of deadlines, rescues that swallow, sensitive values passed to Logger or broadcasts, POSTs without an idempotency key, and Mana primitives reimplemented: a record's change broadcast by hand, a job scheduled for a record's date, a notice sent by hand, Brazilian identifiers validated by hand.
 
-- **Use:** Backend: {:mana_lint, path: "<mana>/framework/ash/lint", only: [:dev, :test], runtime: false} and plugins: [{ManaLint, []}] in .credo.exs; mix compile, then mix credo --strict runs the 19 checks with Credo's own. mix credo explain <file>:<line> says why a finding is not idiomatic and what to write instead. Fix the code; a project's own effect calls, client modules and fixture paths go in the check's params (checks: %{extra: [{ManaLint.Check.AshEffectInTransactionHook, effects: [...]}]}), never credo:disable.
+- **Use:** Backend: {:mana_lint, path: "<mana>/framework/ash/lint", only: [:dev, :test], runtime: false} and plugins: [{ManaLint, []}] in .credo.exs; mix compile, then mix credo --strict runs the 22 checks with Credo's own. mix credo explain <file>:<line> says why a finding is not idiomatic and what to write instead. Fix the code; a project's own effect calls, client modules and fixture paths go in the check's params (checks: %{extra: [{ManaLint.Check.AshEffectInTransactionHook, effects: [...]}]}), never credo:disable.
 - **Instead of:** review comments about Stripe calls in after_action, N+1 loops, Repo.update_all on resource tables or rescue _ -> false; checking Ash idioms by hand
 - **Docs:** `framework/ash/lint/README.md`
+
+### Verification gate (Mana.Gate) (`gate`)
+
+Hybrid pre-push and CI verification gate combining BEAM introspection (route access classification, Ash policy presence, PII/secret attribute barrier, raw SQL interpolation blocking and live PostgreSQL PREPARE validation, Ash migration drift check) with fast cross-repo frontend HTTP route checking against contract_manifest.json.
+
+- **Use:** Configure `config :my_app, :mana_gate, router: MyAppWeb.Router, repo: MyApp.Repo, pipeline_auth: %{api: :authenticated}` and classify every non-pipeline route with `private: %{mana_auth: :public | :authenticated | :operator | :webhook_signed | :dev_only}`. Run `mana gate [--check-migrations] [--no-sql-explain] [--json]` (or `mix mana.gate --manifest _build/mana-contract-manifest.json`). Fails if any route is unclassified, any resource lacks policies, any secret attribute is public/unsensitive/exported, any raw SQL interpolates values or fails PostgreSQL PREPARE, or any Flutter/Web HTTP call hits an unknown route or wrong HTTP method.
+- **Instead of:** hoping routes have authentication; raw SQL breaking silently after a column rename; broken Flutter or Web URLs discovered only in production; leaking tokens or passwords via public attributes or privacy exports
+- **Enforced by:** mana gate and mix mana.gate (plus ManaLint checks RawSqlInterpolation, SensitiveDataExposure, UnclassifiedRouterRoute)
+- **Docs:** `framework/ash/core/lib/mana/gate.ex`
 
