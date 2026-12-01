@@ -198,4 +198,17 @@ defmodule Mana.GateTest do
     assert "sql_interpolation" in codes
     assert Mana.Gate.format_report(result) =~ "Mana.Gate FAILED"
   end
+
+  test "fails with router_not_found if configured router module does not exist" do
+    result =
+      Mana.Gate.run(
+        domains: [Domain],
+        router: Mana.GateTest.NonExistentRouter,
+        source_paths: [],
+        explain?: false
+      )
+
+    assert result.status == :failed
+    assert Enum.any?(result.findings, &(&1.code == "router_not_found"))
+  end
 end

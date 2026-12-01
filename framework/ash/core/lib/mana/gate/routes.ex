@@ -4,13 +4,13 @@ defmodule Mana.Gate.Routes do
   access level, and reports any route without an explicit classification.
   """
 
-  @compile {:no_warn_undefined, [AshJsonApi.Domain.Info, Ash.Domain.Info]}
+  @compile {:no_warn_undefined, [AshJsonApi.Domain.Info, Ash.Domain.Info, Phoenix.Router]}
 
   @valid_levels [:public, :authenticated, :operator, :webhook_signed, :dev_only]
   @default_health_paths ["/healthz", "/livez", "/readyz"]
   @default_dev_prefixes ["/__moments", "/__storage", "/dev/mail"]
 
-  @doc "Valid access levels for `private: %{mana_auth: level}`."
+  @doc "Valid access levels for `metadata: %{mana_auth: level}` or `pipeline_auth`."
   def valid_levels, do: @valid_levels
 
   @doc """
@@ -49,12 +49,21 @@ defmodule Mana.Gate.Routes do
   defp collect_phoenix_routes(nil, _ctx), do: {[], []}
 
   defp collect_phoenix_routes(router, ctx) do
-    if function_exported?(router, :__routes__, 0) do
+    if Code.ensure_loaded?(router) and function_exported?(router, :__routes__, 0) do
       Enum.reduce(router.__routes__(), {[], []}, fn route, {routes, findings} ->
         handle_phoenix_route(route, router, ctx, routes, findings)
       end)
     else
-      {[], []}
+      finding = %{
+        judge: :route_auth,
+        severity: :error,
+        code: "router_not_found",
+        location: inspect(router),
+        message:
+          "Configured router #{inspect(router)} is not loaded or does not export __routes__/0"
+      }
+
+      {[], [finding]}
     end
   end
 
@@ -67,7 +76,7 @@ defmodule Mana.Gate.Routes do
   end
 
   defp record_phoenix_route(route, router, ctx, routes, findings) do
-    auth = classify_route(route, ctx)
+    auth = classify_route(route, router, ctx)
     entry = build_route_entry(route, auth, :router)
 
     if is_nil(auth) do
@@ -96,17 +105,56 @@ defmodule Mana.Gate.Routes do
 
   defp ash_json_api_forward?(_, _), do: false
 
-  defp classify_route(route, ctx) do
+  defp classify_route(route, router, ctx) do
     private = Map.get(route, :private, %{}) || %{}
     metadata = Map.get(route, :metadata, %{}) || %{}
-    pipelines = Map.get(metadata, :pipe_through, []) || []
+    info = phoenix_route_info(router, route)
+    pipelines = Map.get(metadata, :pipe_through) || Map.get(info, :pipe_through, []) || []
     path = route.path
 
     explicit_auth(private) ||
       explicit_auth(metadata) ||
+      explicit_auth(info) ||
       pipeline_classification(pipelines, ctx.pipeline_auth) ||
       builtin_classification(route, path, ctx)
   end
+
+  defp phoenix_route_info(router, route) do
+    if route_info_available?(router) do
+      method = route_info_method(route.verb)
+      sample = sample_path(route.path)
+
+      case Phoenix.Router.route_info(router, method, sample, "") do
+        %{} = info -> info
+        _ -> %{}
+      end
+    else
+      %{}
+    end
+  end
+
+  defp route_info_available?(router) do
+    Code.ensure_loaded?(Phoenix.Router) and
+      function_exported?(Phoenix.Router, :route_info, 4) and
+      function_exported?(router, :__match_route__, 3)
+  end
+
+  defp route_info_method(:*), do: "GET"
+  defp route_info_method(verb) when is_atom(verb), do: verb |> Atom.to_string() |> String.upcase()
+  defp route_info_method(verb) when is_binary(verb), do: String.upcase(verb)
+
+  defp sample_path(path) do
+    segments =
+      path
+      |> String.split("/", trim: true)
+      |> Enum.map(&sample_segment/1)
+
+    "/" <> Enum.join(segments, "/")
+  end
+
+  defp sample_segment(":" <> _), do: "sample"
+  defp sample_segment("*" <> _), do: "sample"
+  defp sample_segment(segment), do: segment
 
   defp explicit_auth(map) when is_map(map) do
     case Map.get(map, :mana_auth) do
@@ -193,7 +241,7 @@ defmodule Mana.Gate.Routes do
   end
 
   defp safe_json_api_routes(domain) do
-    if AshJsonApi.Domain in Spark.extensions(domain),
+    if Code.ensure_loaded?(domain) and AshJsonApi.Domain in Spark.extensions(domain),
       do: AshJsonApi.Domain.Info.routes(domain),
       else: []
   end

@@ -30,6 +30,12 @@ defmodule ManaLint.Check.UnclassifiedRouterRouteTest do
       get "/readyz", AppWeb.Health, :show
 
       get "/c/:slug", AppWeb.CatalogController, :show, private: %{mana_auth: :public}
+      get "/f/:token", AppWeb.FiadoController, :show, metadata: %{mana_auth: :public}
+
+      scope "/public" do
+        pipe_through :public
+        get "/status", AppWeb.StatusController, :show
+      end
 
       scope "/webhooks", private: %{mana_auth: :webhook_signed} do
         post "/stripe", AppWeb.StripeWebhook, :create

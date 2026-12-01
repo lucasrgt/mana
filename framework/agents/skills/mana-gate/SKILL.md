@@ -8,13 +8,20 @@ description: Write backend and frontend code that passes `mana gate` and `ManaLi
 `mana gate` is the project's pre-push compiler-judge. Never bypass it or disable checks; fix the code until all judges pass.
 
 ## 1. Explicit Route & Action Authorization
-- Every Phoenix Router route outside `/healthz`, `/livez`, `/readyz` must either sit inside a mapped pipeline (`pipeline_auth:` in `config :app, :mana_gate`) or carry explicit metadata:
+- Every Phoenix Router route outside `/healthz`, `/livez`, `/readyz` must either sit inside a mapped pipeline (`pipeline_auth:` in `config :app, :mana_gate`, e.g. `pipeline :public do end` + `pipe_through :public`) or carry explicit per-route `metadata:`:
   ```elixir
-  get "/c/:slug", PublicCatalogController, :show, private: %{mana_auth: :public}
-  scope "/webhooks", private: %{mana_auth: :webhook_signed} do
-    post "/stripe", StripeWebhookController, :create
+  get "/c/:slug", PublicCatalogController, :show, metadata: %{mana_auth: :public}
+  get "/api/analytics/bi", AdminBiController, :show, metadata: %{mana_auth: :operator}
+
+  pipeline :public do
+  end
+
+  scope "/" do
+    pipe_through :public
+    get "/f/:token", PublicFiadoController, :show
   end
   ```
+  (Note: Phoenix 1.8 exposes `metadata:` and `pipe_through` to route introspection, while `private:` is runtime-only and `scope` does not propagate `metadata:` to child routes — use a mapped pipeline for scopes and `metadata: %{mana_auth: ...}` for individual routes.)
 - Allowed `mana_auth` values: `:public`, `:authenticated`, `:operator`, `:webhook_signed`, `:dev_only`.
 - Every Ash resource must include `authorizers: [Ash.Policy.Authorizer]` and declare explicit policies. Public Ash actions must declare `access do public :action, rate_limit: "..." end` (`Mana.Resource`).
 

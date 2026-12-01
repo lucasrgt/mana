@@ -3,7 +3,14 @@ defmodule ManaLint.Check.UnclassifiedRouterRoute do
     base_priority: :high,
     category: :warning,
     param_defaults: [
-      classified_pipelines: [:api, :authenticated, :operator, :browser_auth],
+      classified_pipelines: [
+        :api,
+        :authenticated,
+        :operator,
+        :browser_auth,
+        :public,
+        :credentials
+      ],
       health_paths: ["/healthz", "/livez", "/readyz"],
       allowed_paths: ManaLint.Code.fixture_paths()
     ],
@@ -11,21 +18,23 @@ defmodule ManaLint.Check.UnclassifiedRouterRoute do
       check: """
       Flags Phoenix router routes (`get`, `post`, `put`, `patch`, `delete`,
       `match`) that neither sit inside a classified pipeline nor declare an
-      explicit `private: %{mana_auth: ...}` classification (`:public`,
-      `:authenticated`, `:operator`, `:webhook_signed`, `:dev_only`).
+      explicit `metadata: %{mana_auth: ...}` (or `private: %{mana_auth: ...}`)
+      classification (`:public`, `:authenticated`, `:operator`, `:webhook_signed`,
+      `:dev_only`).
 
       Leaving a controller route outside an authenticated pipeline without an
       explicit access declaration lets an agent accidentally publish an
       unprotected endpoint.
 
       Instead, move the route into a classified scope/pipeline or mark its
-      access explicitly on the route or enclosing `scope`:
+      access explicitly on the route:
 
-          scope "/public", private: %{mana_auth: :public} do
+          scope "/public" do
+            pipe_through :public
             get "/catalog/:slug", CatalogController, :show
           end
 
-          get "/c/:slug", CatalogController, :show, private: %{mana_auth: :public}
+          get "/c/:slug", CatalogController, :show, metadata: %{mana_auth: :public}
       """,
       params: [
         classified_pipelines: "Pipelines that enforce authentication/access control.",
@@ -147,16 +156,12 @@ defmodule ManaLint.Check.UnclassifiedRouterRoute do
   end
 
   defp has_mana_auth?(opts) do
-    case Keyword.get(opts, :private) do
-      {:%{}, _, pairs} ->
-        case Keyword.get(pairs, :mana_auth) do
-          level when level in @valid_levels -> true
-          _ -> false
-        end
-
-      _ ->
-        false
-    end
+    Enum.any?([:metadata, :private], fn key ->
+      case Keyword.get(opts, key) do
+        {:%{}, _, pairs} -> Keyword.get(pairs, :mana_auth) in @valid_levels
+        _ -> false
+      end
+    end)
   end
 
   defp dev_gate?(ast) do
@@ -174,6 +179,6 @@ defmodule ManaLint.Check.UnclassifiedRouterRoute do
     label =
       if is_binary(path), do: "`#{String.upcase(to_string(verb))} #{path}`", else: "`#{verb}`"
 
-    "#{label} has no explicit access classification: place it in an authenticated pipeline or pass `private: %{mana_auth: :public | :authenticated | :operator | :webhook_signed | :dev_only}`."
+    "#{label} has no explicit access classification: place it in a classified pipeline or pass `metadata: %{mana_auth: :public | :authenticated | :operator | :webhook_signed | :dev_only}`."
   end
 end
