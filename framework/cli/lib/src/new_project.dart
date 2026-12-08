@@ -13,6 +13,11 @@ import 'toolchain.dart';
 /// `mana/` pinned to [manaRef] of [manaUrl] (the commit of the framework
 /// running this, by default).
 ///
+/// With [backendOnly], there is no app and no Dart client: the project is
+/// the backend for a frontend written elsewhere (a web game, a TypeScript
+/// site), and its Moments live in `backend/moments/` as backend situations
+/// that `moments up <name> --backend-only --project backend` opens.
+///
 /// With [setup], it also fetches dependencies, generates the first migration,
 /// exports the contract, generates the client, syncs the Moments and commits
 /// the result, so `moments suite --headless --project app` runs at once.
@@ -21,6 +26,7 @@ Future<void> newProject(
   String? manaUrl,
   String? manaRef,
   bool setup = true,
+  bool backendOnly = false,
   void Function(String line)? progress,
 }) async {
   final name = p.basename(p.normalize(p.absolute(target)));
@@ -33,7 +39,11 @@ Future<void> newProject(
   if (Directory(root).existsSync() && Directory(root).listSync().isNotEmpty) {
     throw ManaFailure('$root already exists and is not empty');
   }
-  final gaps = await requirementGaps(backend: setup, contracts: false);
+  final gaps = await requirementGaps(
+    backend: setup,
+    app: !backendOnly,
+    contracts: false,
+  );
   if (gaps.isNotEmpty) {
     throw ManaFailure(
       'mana new needs, on this machine:\n${gaps.map((gap) => '  - $gap').join('\n')}',
@@ -82,34 +92,55 @@ Future<void> newProject(
         )
       : Future<Object?>.value();
 
-  say('· Flutter app at app/');
-  await _run('flutter', [
-    'create',
-    '--project-name',
-    '${name}_app',
-    '--org',
-    'dev.mana.$name',
-    '--platforms',
-    'web,linux,android,ios',
-    '--no-pub',
-    'app',
-  ], root);
-  for (final generated in ['app/lib/main.dart', 'app/test/widget_test.dart']) {
-    final file = File(p.join(root, generated));
-    if (file.existsSync()) file.deleteSync();
+  if (!backendOnly) {
+    say('· Flutter app at app/');
+    await _run('flutter', [
+      'create',
+      '--project-name',
+      '${name}_app',
+      '--org',
+      'dev.mana.$name',
+      '--platforms',
+      'web,linux,android,ios',
+      '--no-pub',
+      'app',
+    ], root);
+    for (final generated in [
+      'app/lib/main.dart',
+      'app/test/widget_test.dart',
+    ]) {
+      final file = File(p.join(root, generated));
+      if (file.existsSync()) file.deleteSync();
+    }
   }
 
   say('· project files');
-  _copyTemplate(p.join(framework, 'cli/templates/new'), root, {
+  final tokens = {
     '__name__': name,
     '__Name__': module,
     '__dash__': name.replaceAll('_', '-'),
-  });
+  };
+  final templates = p.join(framework, 'cli/templates');
+  _copyTemplate(
+    p.join(templates, 'new'),
+    root,
+    tokens,
+    skip: backendOnly ? (path) => p.isWithin('app', path) : null,
+  );
+  // The backend-only files replace their app-side namesakes.
+  if (backendOnly) {
+    _copyTemplate(p.join(templates, 'new_backend'), root, tokens);
+  }
+  final momentsProject = backendOnly ? 'backend' : 'app';
   if (!setup) {
     say(
-      'Done, without setup: run contracts install, mix deps.get, ash.codegen, '
-      'contracts.export, client generate, flutter pub get and moments sync '
-      '(mana new does them unless --no-setup).',
+      backendOnly
+          ? 'Done, without setup: run mix deps.get, ash.codegen, '
+                'contracts.export and moments sync --project backend '
+                '(mana new does them unless --no-setup).'
+          : 'Done, without setup: run contracts install, mix deps.get, '
+                'ash.codegen, contracts.export, client generate, flutter pub '
+                'get and moments sync (mana new does them unless --no-setup).',
     );
     return;
   }
@@ -123,7 +154,8 @@ Future<void> newProject(
   // neither of these needs it.
   final alongside = _settled(
     Future.wait([
-      _run(mana, ['contracts', 'install'], root, quiet: true),
+      // The contract tools only generate the Dart client.
+      if (!backendOnly) _run(mana, ['contracts', 'install'], root, quiet: true),
       _run(moments, ['--help'], root, quiet: true),
     ]),
   );
@@ -149,23 +181,25 @@ Future<void> newProject(
   say('· contract tools and the Moments runner');
   if (await alongside case final Object error) throw error;
   for (final (label, command, args, cwd) in [
-    (
-      'Dart client',
-      mana,
-      [
-        'client',
-        'generate',
-        '--input',
-        'contract/api.json',
-        '--output',
-        'packages/api',
-        '--name',
-        '${name}_api',
-      ],
-      root,
-    ),
-    ('app dependencies', 'flutter', ['pub', 'get'], p.join(root, 'app')),
-    ('Moments', moments, ['sync', '--project', 'app'], root),
+    if (!backendOnly)
+      (
+        'Dart client',
+        mana,
+        [
+          'client',
+          'generate',
+          '--input',
+          'contract/api.json',
+          '--output',
+          'packages/api',
+          '--name',
+          '${name}_api',
+        ],
+        root,
+      ),
+    if (!backendOnly)
+      ('app dependencies', 'flutter', ['pub', 'get'], p.join(root, 'app')),
+    ('Moments', moments, ['sync', '--project', momentsProject], root),
   ]) {
     say('· $label');
     await _run(command, args, cwd);
@@ -173,7 +207,11 @@ Future<void> newProject(
   await _run('git', ['add', '-A'], root);
   await _run('git', ['commit', '-q', '-m', 'Start $name with Mana'], root);
   say(
-    'Done: cd $target && mana/framework/moments/moments suite --headless --project app',
+    backendOnly
+        ? 'Done: cd $target && mana/framework/moments/moments up '
+              'notes-empty --backend-only --project backend'
+        : 'Done: cd $target && mana/framework/moments/moments suite '
+              '--headless --project app',
   );
 }
 
@@ -200,13 +238,19 @@ void _reuseCompiledCli(String framework, String project) {
   File('${target.path}.$pid').renameSync(target.path);
 }
 
-void _copyTemplate(String from, String to, Map<String, String> tokens) {
+void _copyTemplate(
+  String from,
+  String to,
+  Map<String, String> tokens, {
+  bool Function(String relative)? skip,
+}) {
   String fill(String text) => tokens.entries.fold(
     text,
     (text, token) => text.replaceAll(token.key, token.value),
   );
   for (final entity in Directory(from).listSync(recursive: true)) {
     if (entity is! File) continue;
+    if (skip?.call(p.relative(entity.path, from: from)) ?? false) continue;
     final relative = fill(p.relative(entity.path, from: from));
     final destination = File(p.join(to, relative))
       ..parent.createSync(recursive: true);

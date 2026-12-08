@@ -1,6 +1,6 @@
 version = 1
 
-[products.__name__]
+[products.__dash__]
 backend = "backend"
 frontend = "app"
 

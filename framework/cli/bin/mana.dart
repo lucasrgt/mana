@@ -577,11 +577,12 @@ Future<void> _new(List<String> arguments) async {
     final parser = ArgParser()
       ..addOption('mana-url')
       ..addOption('mana-ref')
-      ..addFlag('setup', defaultsTo: true);
+      ..addFlag('setup', defaultsTo: true)
+      ..addFlag('backend', negatable: false);
     final values = parser.parse(arguments);
     if (values.rest.length != 1) {
       throw const ManaFailure(
-        'Use mana new <folder> [--mana-url <git url>] [--mana-ref <commit>] [--no-setup]',
+        'Use mana new <folder> [--backend] [--mana-url <git url>] [--mana-ref <commit>] [--no-setup]',
       );
     }
     await newProject(
@@ -589,6 +590,7 @@ Future<void> _new(List<String> arguments) async {
       manaUrl: values.option('mana-url'),
       manaRef: values.option('mana-ref'),
       setup: values.flag('setup'),
+      backendOnly: values.flag('backend'),
     );
   } on ManaFailure catch (error) {
     stderr.writeln(error.message);

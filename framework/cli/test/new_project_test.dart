@@ -29,4 +29,39 @@ void main() {
     expect(text, contains('__Name__.Moments.App'));
     expect(text, contains('"name": "__dash__-api"'));
   });
+
+  test('the backend-only template replaces every file that names the app', () {
+    final templates = p.join(frameworkRoot(), 'cli/templates');
+    final backend = Directory(p.join(templates, 'new_backend'));
+    final files = backend.listSync(recursive: true).whereType<File>().toList();
+    final paths = files.map((f) => p.relative(f.path, from: backend.path));
+    expect(
+      paths,
+      containsAll([
+        'mana.toml',
+        '.gitignore',
+        'README.md',
+        'backend/moments/backend.json',
+        'backend/lib/__name__/moments.ex',
+      ]),
+    );
+    expect(paths.where((path) => p.isWithin('app', path)), isEmpty);
+    for (final file in files) {
+      final text = file.readAsStringSync();
+      expect(text, isNot(contains('app/')), reason: file.path);
+      expect(text, isNot(contains('flutter')), reason: file.path);
+      expect(text, isNot(contains('client_roots')), reason: file.path);
+      expect(text, isNot(contains('packages/api')), reason: file.path);
+    }
+  });
+
+  test('product names in both templates are valid mana.toml product names', () {
+    for (final template in ['new', 'new_backend']) {
+      final toml = File(
+        p.join(frameworkRoot(), 'cli/templates', template, 'mana.toml'),
+      ).readAsStringSync();
+      expect(toml, contains('[products.__dash__]'), reason: template);
+      expect(toml, isNot(contains('[products.__name__]')), reason: template);
+    }
+  });
 }

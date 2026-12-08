@@ -152,9 +152,9 @@ Every JSON:API request labelled with the feature of the verb it reaches; request
 
 ### New project and lab (`new-project`)
 
-mana new writes a whole project around Mana (Ash backend, Flutter app, generated client, Moments, Mana as a pinned submodule); mana lab runs that backend against a Moments sandbox.
+mana new writes a whole project around Mana (Ash backend, Flutter app, generated client, Moments, Mana as a pinned submodule), or with --backend only the backend for a frontend written elsewhere; mana lab runs that backend against a Moments sandbox.
 
-- **Use:** mana new <folder> [--mana-ref <release>] then moments suite --headless --project app; MANA_MOMENTS_INSTANCE=app/moments/.backend/instance.json mana lab prepare|serve|test|mix. Replace the starter Notes domain with yours and keep the wiring (OpenApi module, recipes, MomentHost/MomentViewBinding in the app).
+- **Use:** mana new <folder> [--mana-ref <release>] then moments suite --headless --project app; MANA_MOMENTS_INSTANCE=app/moments/.backend/instance.json mana lab prepare|serve|test|mix. Replace the starter Notes domain with yours and keep the wiring (OpenApi module, recipes, MomentHost/MomentViewBinding in the app). mana new <folder> --backend writes no app, no Dart client and no contract tools: its Moments live in backend/moments/ (backend checks only), opened with moments up <name> --backend-only --project backend and MANA_MOMENTS_INSTANCE=backend/moments/.backend/instance.json; contract/api.json is the OpenAPI a non-Flutter frontend generates its client from.
 - **Instead of:** copying an existing app to start a new one; hand-wiring Moments, contracts and the client in a fresh project; per-project scripts that point a backend at the sandbox database
 - **Docs:** `framework/cli/README.md`
 

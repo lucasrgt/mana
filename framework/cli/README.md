@@ -103,6 +103,13 @@ source or release; `--no-setup` only writes the files. The template lives in
 `templates/new/`; `__name__`, `__Name__` and `__dash__` become the folder name, its
 module name and its dashed form.
 
+`--backend` writes the backend alone, for a frontend that is not Flutter (a web
+game, a TypeScript site): no `app/`, no `packages/api/`, no contract tools. The
+files in `templates/new_backend/` replace their app-side namesakes; the Moments
+live in `backend/moments/`, check the database only, and open with
+`moments up <name> --backend-only --project backend`. `contract/api.json` is the
+OpenAPI the frontend generates its client from.
+
 Setup runs what does not need the backend beside it: Docker builds the Elixir image
 while the app and the project's CLI are prepared, and the contract tools download
 and the Moments runner compiles while the backend's dependencies compile. Each
